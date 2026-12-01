@@ -357,6 +357,18 @@
       "hook": "Each car carries one sign down the line. Set the signals so every train shows what each station needs, on every night.",
       "thumb_asset": "signal-relay/thumbnail.svg",
       "alt": "A small train carrying a sun sign past a signal lamp, with a telegraph office and radio mast on a hill behind."
+    },
+    {
+      "slug": "market-ferry",
+      "title": "Market Ferry",
+      "source": "market-ferry.html",
+      "hook": "Deliver three parcels and earn the fare home. Play four couriers as the bridge, the offers, and another courier change which route pays.",
+      "course": "Optimization",
+      "topic": "Decision settings",
+      "number": "6.7200x",
+      "colour": "#35584F",
+      "play": "#market-map",
+      "alt": "A market on two banks with a wooden bridge, three stalls, and a paddle steamer tied up at the east landing."
     }
   ]
 }

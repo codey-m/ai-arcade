@@ -28,6 +28,7 @@ Games appear in play order, not course order: the lineup mixes subjects, each st
 | [Wish List](https://codey-m.github.io/ai-arcade/workshop-brief.html) | AI Systems+Agents 6.S978.2x | Instructions and examples: what a brief must say |
 | [Merge Rush](https://codey-m.github.io/ai-arcade/merge-rush.html) | CV+NLP 6.4600.1x | Make room for the next word. Your merges will carry over when it lands. |
 | [Signal Relay](https://codey-m.github.io/ai-arcade/signal-relay.html) | CV+NLP 6.4600.1x | Each car carries one sign down the line. Set the signals so every train shows what each station needs, on every night. |
+| [Market Ferry](https://codey-m.github.io/ai-arcade/market-ferry.html) | Optimization 6.7200x | How different decision settings change the route home. |
 
 ## Demo tips
 
