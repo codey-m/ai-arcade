@@ -2,7 +2,37 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Market Ferry · AI Arcade</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='8' width='28' height='17' rx='8.5' fill='%23750014'/%3E%3Cpath d='M9 13v7M5.5 16.5h7' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='21' cy='14.5' r='1.8' fill='white'/%3E%3Ccircle cx='24.5' cy='18.5' r='1.8' fill='white'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}body{background:#192f31;color:#fff1cc;font:1rem/1.45 system-ui,sans-serif;margin:0}main{max-width:900px;margin:auto;padding:clamp(.7rem,3vw,2rem)}a{color:#f2dab2}header,.hud,footer{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}h1{font: bold clamp(1.65rem,5vw,2.7rem) Georgia,serif;margin:.45rem 0}.world{position:relative;background:#749566;border:4px solid #182626;box-shadow:0 6px #102224}canvas{width:100%;height:auto;display:block;image-rendering:pixelated;touch-action:manipulation}.hud{background:#243b38;padding:.45rem .8rem;font-weight:650}.bubble{background:#fff1ca;color:#302d25;border:3px solid #5d4737;padding:.55rem .8rem;position:absolute;bottom:2%;left:3%;right:3%;display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:clamp(.85rem,2vw,1rem);box-shadow:3px 3px #162d2c66}button{font:inherit;font-weight:650;background:#ffd785;color:#312a22;padding:.45rem .7rem;border:2px solid #6b5037;border-radius:.3rem;cursor:pointer}button:focus-visible,canvas:focus-visible,summary:focus-visible{outline:3px solid #ffb741;outline-offset:2px}.reaction{display:flex;align-items:center;gap:.5rem;min-width:0}.reaction img{width:clamp(2.75rem,7vw,4rem);height:auto;flex:none}.actions{display:flex;gap:.35rem;flex-wrap:wrap}.bubble button{flex-shrink:0}.comparison{margin-top:1rem;background:#243b38;padding:1rem}.comparison table{border-collapse:collapse;width:100%;font-size:.9rem}.comparison small{display:block;margin-top:.2rem}.comparison th,.comparison td{text-align:left;padding:.35rem;border-bottom:1px solid #879083}@media(max-width:540px){.bubble{position:static;flex-wrap:wrap;align-content:start;min-height:7.5rem}.bubble[hidden]{display:flex!important;visibility:hidden}.comparison{padding:.6rem}}footer{margin-top:.7rem;font-size:.9rem}summary{cursor:pointer}#places{display:flex;gap:.4rem;flex-wrap:wrap;margin:.6rem 0}[hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-</style></head><body><main><header><h1>Market Ferry</h1><a id="arcade-link" href="index.html">AI Arcade</a></header>
+
+:root{--ink:#0c0c0d;--body:#212326;--muted:#626a73;--rule:#e6e9ee;--ground:#f3f4f8;--red:#750014}
+body{background:var(--ground);color:var(--body);font:16px/1.55 "neue-haas-grotesk-text","Helvetica Neue",Helvetica,Arial,sans-serif}
+a{color:var(--red)}
+main{max-width:1240px;padding:28px 24px 48px}
+.gamebar{background:#fff;display:grid;grid-template-columns:52px 1fr 52px;align-items:center;padding:12px 24px;border-bottom:1px solid var(--rule)}
+.gamebar .back{display:flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--ink)}
+.gamebar .back svg{width:26px;height:26px}
+.gamebar h1{grid-column:2;margin:0;text-align:center;font-family:inherit;font-size:clamp(26px,3vw,38px);font-weight:700;line-height:1.2;letter-spacing:-.02em;color:var(--ink)}
+.gamewrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
+.playcard,.howto,.explainer{background:#fff;border-radius:6px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 3px 10px rgba(16,24,40,.05)}
+.playcard{padding:20px;overflow:hidden}
+.hud{color:#fff1cc}
+.playcard>footer{color:var(--muted)}
+.comparison{background:#f6f7f9;color:var(--body);border:1px solid var(--rule);border-radius:6px}
+.comparison th,.comparison td{border-bottom-color:#dde1e6}
+.howto{padding:24px}
+.howto h2{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:500;margin:0 0 16px;color:var(--ink)}
+.howto h2 svg{width:28px;height:20px;flex:none}
+.howto p{font-size:15px;line-height:1.6;margin:0 0 14px}
+.explainer{margin-top:28px}
+.explainer>summary{display:flex;align-items:center;gap:10px;padding:18px 24px;font-weight:600;list-style:none}
+.explainer>summary::-webkit-details-marker{display:none}
+.explainer>summary::before{content:"";width:7px;height:7px;margin:0 3px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg)}
+.explainer[open]>summary::before{transform:rotate(45deg)}
+.explainer-body{padding:4px 24px 24px}
+.explainer-body h2{font-size:19px;margin:0 0 10px;color:var(--ink)}
+.explainer-body p{font-size:15px;line-height:1.65;margin:0 0 12px}
+button:focus-visible,canvas:focus-visible,summary:focus-visible,a:focus-visible{outline-color:#1472ae}
+@media(max-width:960px){.gamewrap{grid-template-columns:1fr}main{padding:16px 12px 32px}.playcard{padding:12px}}
+</style></head><body><header class="gamebar" id="arcade-link"><a class="back" href="index.html" aria-label="Back to the arcade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h1>Market Ferry</h1></header><main><div class="gamewrap"><section class="playcard" aria-label="Game">
 <div class="hud"><span id="cargo"></span><span id="coins"></span><span id="courier"></span></div>
 <div class="world"><canvas id="market-map" tabindex="0" width="480" height="304" aria-label="River market. Move with arrows or WASD, or tap a destination. Enter acts at a counter. Market stops below offer keyboard navigation."></canvas>
 <div class="bubble" id="bubble"><div class="reaction"><img id="reaction" alt="" width="64" height="64"><span id="line"></span></div><div class="actions"><button id="inspect" hidden>Orders</button><button id="act"></button><button id="next" hidden>Play as Pilot</button><button id="compare-miss" hidden>Compare shifts</button></div></div></div>
@@ -24,6 +54,24 @@
 <button id="retry-pilot">Try Pilot again</button>
 <button id="restart">Try Racer again</button>
 </section>
+</section>
+<aside class="howto" aria-labelledby="howto-title">
+<h2 id="howto-title"><svg viewBox="0 0 28 20" aria-hidden="true"><rect x="1.5" y="1.5" width="25" height="17" rx="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 7v6M5 10h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="21.5" cy="11.5" r="1.4" fill="currentColor"/></svg>How to play</h2>
+<p><strong>Deliver three parcels,</strong> one at each bell, to the Maple bakery, the Cedar orchard or the Willow pottery. Each buyer pays a fee in tokens, and the fees change from bell to bell.</p>
+<p><strong>The ferry home</strong> costs 25 tokens. Board it at the landing once the three parcels are delivered.</p>
+<p><strong>Walk</strong> with the arrow keys or WASD, or tap a spot on the map. Press Enter at a counter to deliver. <strong>Market stops</strong> under the map lists every place, for keyboard travel.</p>
+<p><strong>Four couriers</strong> take the same shift in turn: Racer, Pilot, Scout and Ace. Each one works the market under different conditions, and the bubble says what is new. When a shift ends, compare your deliveries before starting the next.</p>
+</aside>
+</div>
+<details class="explainer" id="explainer">
+<summary>The idea behind the game</summary>
+<div class="explainer-body">
+<h2>The same errand, four kinds of decision</h2>
+<p>Every courier has the same job: three deliveries, then the ferry. What changes is what the courier knows and what else is going on, and that changes what a good decision even means.</p>
+<p>When every fee is posted in advance, the problem is planning: choose the sequence that earns the most. When the bridge is raised at one bell, some choices are simply not available then, and a plan has to respect that constraint. When the fees are not posted and the only guide is receipts from past deliveries, each delivery is also a way to learn, and the best next choice weighs what you know against what you could find out. When a rival courier is choosing at the same time and a shared buyer splits the fee, your best choice depends on what the rival expects you to do.</p>
+<p>Optimization, constrained optimization, learning from feedback and strategic interaction are four settings for one question: what should I choose, given what I know?</p>
+</div>
+</details>
 </main><script>
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
 const W=30,H=19,T=16, fares=[[9,5,4],[4,4,12],[11,5,3]];
