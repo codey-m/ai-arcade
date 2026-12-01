@@ -32,6 +32,7 @@ main{max-width:1240px;padding:28px 24px 48px}
 .explainer-body p{font-size:15px;line-height:1.65;margin:0 0 12px}
 button:focus-visible,canvas:focus-visible,summary:focus-visible,a:focus-visible{outline-color:#1472ae}
 @media(max-width:960px){.gamewrap{grid-template-columns:1fr}main{padding:16px 12px 32px}.playcard{padding:12px}}
+@media(min-width:541px){.world.riding .bubble{display:none}}
 </style></head><body><header class="gamebar" id="arcade-link"><a class="back" href="index.html" aria-label="Back to the arcade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h1>Market Ferry</h1></header><main><div class="gamewrap"><section class="playcard" aria-label="Game">
 <div class="hud"><span id="cargo"></span><span id="coins"></span><span id="courier"></span></div>
 <div class="world"><canvas id="market-map" tabindex="0" width="480" height="304" aria-label="River market. Move with arrows or WASD, or tap a destination. Enter acts at a counter. Market stops below offer keyboard navigation."></canvas>
@@ -78,7 +79,7 @@ const W=30,H=19,T=16, fares=[[9,5,4],[4,4,12],[11,5,3]];
 const scoutFares=[[10,8,5],[11,7,5],[10,8,6]];
 const aceFares=[[12,10,6],[10,8,6],[8,8,8]];
 const RIVAL_STEP_MS=45;
-const HOME_FARE=25, RIDE_MS=5800;
+const HOME_FARE=25, BOARD_MS=450, SAIL_MS=4200, LAND_MS=450, RIDE_MS=BOARD_MS+SAIL_MS+LAND_MS;
 const shops=[
  {name:'Maple bakery',x:5,y:6,color:'#c25944',goods:'bread'},
  {name:'Cedar orchard',x:9,y:13,color:'#698850',goods:'apple'},
@@ -273,56 +274,87 @@ function drawHome(y){
  rect(333,y+13,7,7,'#ffe0a0');
  rect(359,y+13,7,7,'#ffe0a0');
 }
-function drawVoyage(){
- const home=ending==='home';
- const progress=home?1:Math.min(1,Math.max(0,(time-departedAt)/RIDE_MS));
- const distance=progress*740;
- rect(0,0,480,304,'#97b67b');
- for(let row=0;row<1050;row+=4){
-  const y=Math.round(row-distance);
-  if(y<-4||y>=304)continue;
-  const center=Math.round(241+Math.sin(row/100)*15);
-  rect(center-47,y,94,4,'#70966b');
-  rect(center-38,y,76,4,'#588f9a');
-  if(row%12===0)rect(center-29+(row*13)%54,y,8,1,'#95c1b2');
+// The ride is one continuous map: the market (rows 0-303) runs into the river below it, and the
+// frame follows the ferry from the market pier to the home landing. Times are in ms from boarding.
+const RIVER_TOP=304, HOME_ROW=600, HOME_Y=RIVER_TOP+HOME_ROW;
+const DOCK_PX=dock.x*T+8, DOCK_PY=dock.y*T+8, FERRY_X=248, FERRY_Y=200, BERTH_Y=HOME_Y+27, CAM_END=BERTH_Y-172;
+const riverCenter=row=>239+Math.sin(row/100)*15;
+const landingX=Math.round(riverCenter(HOME_ROW+27))+27;
+const ease=s=>s<.5?2*s*s:1-2*(1-s)*(1-s);
+const clamp01=s=>Math.min(1,Math.max(0,s));
+// Speed up over the first quarter, cruise, slow down over the last quarter.
+const cruise=s=>{const a=.25,v=1/(1-a);return s<a?v*s*s/(2*a):s>1-a?1-v*(1-s)*(1-s)/(2*a):v*(s-a/2)};
+function ride(t){
+ const s=cruise(clamp01((t-BOARD_MS)/SAIL_MS));
+ const boatY=FERRY_Y+s*(BERTH_Y-FERRY_Y);
+ const inRiver=boatY>RIVER_TOP?riverCenter(boatY-RIVER_TOP):239;
+ const leave=clamp01(s/.12), berth=clamp01((s-.8)/.2);
+ const boatX=(inRiver+(FERRY_X-239)*(1-leave))*(1-berth)+(landingX-15)*berth;
+ const cam=Math.min(CAM_END,Math.max(0,boatY-(230-58*s)));
+ const board=clamp01(t/BOARD_MS), land=clamp01((t-BOARD_MS-SAIL_MS)/LAND_MS);
+ let cx,cy,scale,hop;
+ if(land>0){
+  const k=ease(land);
+  cx=boatX+(landingX+14-boatX)*k;cy=boatY-6+(HOME_Y+28-(boatY-6))*k;scale=.68+.32*k;hop=Math.sin(land*Math.PI)*7;
+ }else{
+  const k=ease(board);
+  cx=DOCK_PX+(boatX-DOCK_PX)*k;cy=DOCK_PY+(boatY-6-DOCK_PY)*k;scale=1-.32*k;hop=Math.sin(board*Math.PI)*7;
  }
- for(let i=0;i<49;i++){
-  const y=Math.round(i*22-distance);
-  if(y<-24||y>304)continue;
+ return {boatX,boatY,cam,cx,cy,scale,hop,sailing:t>BOARD_MS&&t<BOARD_MS+SAIL_MS};
+}
+function drawRiverCourse(cam){
+ const first=Math.max(0,Math.floor((cam-RIVER_TOP-40)/4)*4), last=cam+40;
+ if(cam+304<=RIVER_TOP)return;
+ rect(0,RIVER_TOP,480,cam+304-RIVER_TOP,'#97b67b');
+ // The market's forest edge continues down both sides of the river.
+ rect(0,RIVER_TOP,13,cam+304-RIVER_TOP,'#466754');
+ rect(458,RIVER_TOP,22,cam+304-RIVER_TOP,'#466754');
+ for(let y=RIVER_TOP+3+(Math.floor((cam-RIVER_TOP)/33)-1)*33;y<cam+304;y+=33){if(y>=RIVER_TOP-30){tree(1,y);tree(457,y-3)}}
+ for(let row=first;row<=last;row+=4){
+  const y=RIVER_TOP+row,center=Math.round(riverCenter(row));
+  rect(center-29,y,58,4,'#53795f');
+  rect(center-25,y,50,4,'#588f9a');
+  if(row%12===0)rect(center-19+(row*13)%38,y,6,1,'#95c1b2');
+ }
+ for(let i=0;i<38;i++){
+  const y=RIVER_TOP+i*22;
+  if(y<cam-24||y>cam+304)continue;
   tree(25+(i*53)%132,y);
   tree(306+(i*73)%151,y-10);
  }
  // The ferry passes a reed bed, then cultivated fields, before arriving home.
  for(let i=0;i<16;i++){
-  const y=140+i*8-distance;
-  rect(187+(i*7)%20,y,2,9,'#557a49');
-  rect(184+(i*7)%20,y+2,7,2,'#bd9b50');
+  const y=RIVER_TOP+140+i*8,x=Math.round(riverCenter(140+i*8))-33+(i*7)%8;
+  rect(x,y,2,9,'#557a49');
+  rect(x-3,y+2,7,2,'#bd9b50');
  }
  for(let i=0;i<5;i++){
-  const y=423+i*13-distance;
+  const y=RIVER_TOP+423+i*13;
   rect(56,y,100,7,'#c5a365');
   for(let x=61;x<156;x+=9)rect(x,y,3,5,'#668644');
  }
- const homeY=885-distance;
- const landingX=Math.round(241+Math.sin(912/100)*15)+36;
  ctx.save();
  ctx.translate(landingX-262,0);
- drawHome(homeY);
+ drawHome(HOME_Y);
  ctx.restore();
- const boatY=progress<.8?112:112+(progress-.8)*300;
- const boatX=Math.round(241+Math.sin((boatY+distance)/100)*15)+Math.max(0,(progress-.85)/.15)*24;
- drawSteamboat(boatX,boatY,!home);
- if(home)drawCourier(landingX+53,homeY+34);
- else{
-  ctx.save();
-  ctx.translate(boatX,boatY-6);
-  ctx.scale(.68,.68);
-  drawCourier(0,0);
-  ctx.restore();
- }
+}
+function drawRide(){
+ const r=ride(ending==='home'?RIDE_MS:Math.max(0,time-departedAt));
+ ctx.save();
+ ctx.translate(0,-Math.round(r.cam));
+ if(r.cam<RIVER_TOP)drawMarket(false);
+ drawRiverCourse(r.cam);
+ drawSteamboat(Math.round(r.boatX),Math.round(r.boatY),r.sailing);
+ ctx.translate(r.cx,r.cy);
+ ctx.scale(r.scale,r.scale);
+ drawCourier(0,0,r.hop/r.scale);
+ ctx.restore();
 }
 function draw(){
- if(ending==='sailing'||ending==='home'){drawVoyage();return}
+ if(ending==='sailing'||ending==='home'){drawRide();return}
+ drawMarket(true);
+}
+function drawMarket(live){
  rect(0,0,480,304,'#97b67b');
  for(let i=0;i<300;i++){let a=(i*79)%480,b=(i*53)%304;rect(a,b,2,2,'#80a16c')}
  rect(30,119,419,37,'#d9bd88');rect(66,101,46,39,'#d9bd88');rect(135,140,34,90,'#d9bd88');rect(369,101,45,39,'#d9bd88');
@@ -335,15 +367,15 @@ function draw(){
  rect(458,0,22,304,'#466754');
  rect(0,0,210,18,'#466754');
  rect(268,0,212,18,'#466754');
- rect(0,286,210,18,'#466754');
- rect(268,286,212,18,'#466754');
+ // During the ride the market runs on into the river course, so its bottom hedge is left out.
+ if(live){rect(0,286,210,18,'#466754');rect(268,286,212,18,'#466754')}
  tree(448,136);
  tree(9,261);
  tree(450,261);
  for(let i=0;i<25;i++){
   const topX=i*19-3,bottomX=i*19-2;
   if(topX+17<=210||topX>=268)tree(topX,(i%3)*4-4);
-  if(bottomX+17<=210||bottomX>=268)tree(bottomX,274+(i%3)*6);
+  if(live&&(bottomX+17<=210||bottomX>=268))tree(bottomX,274+(i%3)*6);
  }
  for(let i=0;i<7;i++){tree(1,28+i*33);tree(457,25+i*33)}
  tree(303,55);
@@ -364,8 +396,9 @@ function draw(){
   ctx.fillStyle='#423226';
   ctx.font='bold 7px sans-serif';
   ctx.fillText(String(HOME_FARE),dock.x*T+4,186);
- drawSteamboat(248,200,false);
+ if(live)drawSteamboat(FERRY_X,FERRY_Y,false);
  shops.forEach(stall);
+ if(!live){if(mode==='ace')drawRival();return}
  const progress=step&&!reduced.matches?Math.min(1,Math.max(0,(time-step.start)/WALK_MS)):0;
  const px=(x+(step?(step.x-x)*progress:0))*T+8;
  const py=(y+(step?(step.y-y)*progress:0))*T+8;
@@ -474,6 +507,8 @@ function refresh(){
  $('inspect').textContent=mode==='scout'?'Receipts':'Orders';
  $('inspect').ariaExpanded=String(mode==='scout'?$('satchel').open:inspect);
  $('bubble').hidden=!message;
+ // On the first ride the bubble would cover the river ahead, so it steps aside where it sits over the map.
+ canvas.parentElement.classList.toggle('riding',ending==='sailing'&&!seenVoyage);
  if(!step&&!route.length){
   const location=ending==='home'?'Home landing':ending==='sailing'?'On the ferry':(stop?.name??(x<14?'West bank':'East bank'));
   if($('where').textContent!==location)$('where').textContent=location;
