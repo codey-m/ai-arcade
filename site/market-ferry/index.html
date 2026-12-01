@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Market ferry</title>
+<style>
+*{box-sizing:border-box}body{background:#192f31;color:#fff1cc;font:1rem/1.45 system-ui,sans-serif;margin:0}main{max-width:900px;margin:auto;padding:clamp(.7rem,3vw,2rem)}a{color:#f2dab2}header,.hud,footer{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}h1{font: bold clamp(1.65rem,5vw,2.7rem) Georgia,serif;margin:.45rem 0}.world{position:relative;background:#749566;border:4px solid #182626;box-shadow:0 6px #102224}canvas{width:100%;height:auto;display:block;image-rendering:pixelated;touch-action:manipulation}.hud{background:#243b38;padding:.45rem .8rem;font-weight:650}.bubble{background:#fff1ca;color:#302d25;border:3px solid #5d4737;padding:.55rem .8rem;position:absolute;bottom:2%;left:3%;right:3%;display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:clamp(.85rem,2vw,1rem);box-shadow:3px 3px #162d2c66}button{font:inherit;font-weight:650;background:#ffd785;color:#312a22;padding:.45rem .7rem;border:2px solid #6b5037;border-radius:.3rem;cursor:pointer}button:focus-visible,canvas:focus-visible,summary:focus-visible{outline:3px solid #ffb741;outline-offset:2px}.reaction{display:flex;align-items:center;gap:.5rem;min-width:0}.reaction img{width:clamp(2.75rem,7vw,4rem);height:auto;flex:none}.actions{display:flex;gap:.35rem;flex-wrap:wrap}.bubble button{flex-shrink:0}.comparison{margin-top:1rem;background:#243b38;padding:1rem}.comparison table{border-collapse:collapse;width:100%;font-size:.9rem}.comparison th,.comparison td{text-align:left;padding:.35rem;border-bottom:1px solid #879083}@media(max-width:540px){.bubble{position:static;flex-wrap:wrap;align-content:start;min-height:7.5rem}.bubble[hidden]{display:flex!important;visibility:hidden}.comparison{padding:.6rem}}footer{margin-top:.7rem;font-size:.9rem}summary{cursor:pointer}#places{display:flex;gap:.4rem;flex-wrap:wrap;margin:.6rem 0}[hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style></head><body><main><header><h1>Market ferry</h1></header>
+<div class="hud"><span id="cargo"></span><span id="coins"></span><span id="courier"></span></div>
+<div class="world"><canvas tabindex="0" width="480" height="304" aria-label="River market. Move with arrows or WASD, or tap a destination. Enter acts at a counter. Market stops below offer keyboard navigation."></canvas>
+<div class="bubble" id="bubble"><div class="reaction"><img id="reaction" alt="" width="64" height="64"><span id="line"></span></div><div class="actions"><button id="inspect" hidden>Orders</button><button id="act"></button><button id="next" hidden>Play as Pilot</button><button id="compare-miss" hidden>Compare shifts</button></div></div></div>
+<div id="announcement" class="sr" role="status"></div><div id="where" class="sr" role="status"></div>
+<footer><span>Walk with arrows or WASD, or tap the map. Enter to act.</span><details><summary>Market stops</summary><div id="places"></div></details></footer>
+<section id="comparison" class="comparison" hidden aria-labelledby="compare-title">
+<h2 id="compare-title" tabindex="-1">Compare your deliveries</h2>
+<table><thead><tr><th scope="col">Courier</th><th scope="col">Receipts in order</th><th scope="col">Earned</th></tr></thead><tbody id="receipts"></tbody></table>
+<p id="question"></p>
+<button id="retry-pilot">Try Pilot again</button>
+<button id="restart">Start with Racer again</button>
+</section>
+</main><script>
+const $=id=>document.getElementById(id), canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+const W=30,H=19,T=16, fares=[[9,5,4],[4,4,12],[11,5,3]];
+const HOME_FARE=25, RIDE_MS=5800;
+const shops=[
+ {name:'Maple bakery',x:5,y:6,color:'#c25944',goods:'bread',mascot:'racer'},
+ {name:'Cedar orchard',x:9,y:13,color:'#698850',goods:'apple',mascot:'scout'},
+ {name:'Willow pottery',x:24,y:6,color:'#637fa1',goods:'pot',mascot:'ace'}];
+const dock={name:'Ferry landing',x:17,y:12};
+const bridgeSigns=[{name:'West bridge schedule',x:12,y:8},{name:'East bridge schedule',x:17,y:8}];
+const stops=[...shops,dock,...bridgeSigns];
+const WALK_MS=95;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const held=new Set();
+let x,y,round,score,mode='racer',ending='',departedAt=0,inspect=false;
+let sales=[],results={},route=[],notice='',step=null,face=1,time=0;
+const courierName=()=>mode==='racer'?'Racer':'Pilot';
+const bridgeOpen=()=>mode==='racer'||round!==1;
+function portrait(name){
+ const image=new Image();
+ image.onload=draw;
+ image.src='characters/bean-'+name+'.svg';
+ return image;
+}
+const expressions={
+ pilot:{idle:'pilot',inspect:'pilot-thinking',short:'pilot-concerned',home:'pilot-content'},
+ racer:{idle:'racer',inspect:'racer-focused',short:'racer-surprised',home:'racer-pleased'}
+};
+const sprites=Object.fromEntries(Object.values(expressions).flatMap(Object.values)
+ .map(name=>[name,portrait(name)]));
+const signs=shops.map(shop=>portrait(shop.mascot));
+function expression(){
+ const mood=ending==='sailing'?'home':ending||(inspect?'inspect':'idle');
+ return expressions[mode][mood];
+}
+function reset(){
+ x=dock.x;y=dock.y;round=0;score=0;sales=[];
+ route=[];step=null;held.clear();face=1;ending='';inspect=false;
+ $('comparison').hidden=true;
+ $('next').hidden=true;
+ $('compare-miss').hidden=true;
+ notice='Home ferry · '+HOME_FARE+' tokens. Deliver three parcels before boarding.';
+ refresh();
+}
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function tree(a,b){
+ rect(a+6,b+13,4,7,'#604d38');rect(a+1,b+7,16,8,'#304f46');rect(a+3,b+2,12,11,'#46705a');rect(a+5,b,7,6,'#739069');rect(a+4,b+5,3,3,'#8da375');
+}
+function stall(s,index){
+ const a=s.x*T-13,b=s.y*T-26;
+ rect(a+3,b+7,40,30,'#54765b');rect(a,b+8,39,26,'#795239');rect(a+3,b+11,33,18,'#f1c981');
+ rect(a+1,b+12,36,8,'#563d33');rect(a+13,b+12,7,7,'#d59d71');rect(a+12,b+11,9,3,'#534139');
+ for(let i=0;i<7;i++){rect(a+i*6,b,6,14,i%2?'#ffdfa0':s.color);rect(a+i*6,b+14,5,3,i%2?'#d8b078':s.color)}
+ rect(a,b+26,41,5,'#a66c45');for(let i=0;i<4;i++){
+ const px=a+3+i*9;rect(px,b+22,7,4,s.goods==='bread'?'#de9f52':s.goods==='apple'?'#ad453b':'#b26c50');
+ rect(px+2,b+20,s.goods==='pot'?3:4,3,s.goods==='apple'?'#577445':'#edbd7a')}
+ const signX=s.x*T+30,signY=s.y*T-1;
+ rect(signX+6,signY+13,3,9,'#684633');
+ rect(signX,signY,16,16,'#684633');
+ rect(signX+1,signY+1,14,14,'#f5d69a');
+ rect(signX+1,signY+14,14,1,s.color);
+ const image=signs[index];
+ if(image.naturalWidth)ctx.drawImage(image,12,4,176,176,signX+1,signY+1,14,13);
+}
+function drawSteamboat(centerX,centerY,sailing){
+ const left=Math.round(centerX)-10, top=Math.round(centerY)-16;
+ if(sailing){
+  rect(left-4,top-2,5,2,'#c2ddd2');
+  rect(left+18,top-2,5,2,'#c2ddd2');
+ }
+ rect(left,top,20,29,'#533e34');
+ rect(left+3,top+29,14,4,'#533e34');
+ rect(left+6,top+33,8,3,'#533e34');
+ rect(left+2,top+2,16,26,'#e3b677');
+ rect(left+5,top+28,10,4,'#e3b677');
+ rect(left-2,top+14,5,8,'#a6513a');
+ rect(left+17,top+14,5,8,'#a6513a');
+ rect(left+3,top+4,14,12,'#fff0c6');
+ rect(left+2,top+4,16,3,'#ad593e');
+ rect(left+5,top+10,4,3,'#527a83');
+ rect(left+11,top+10,4,3,'#527a83');
+ rect(left+8,top-2,4,10,'#393733');
+ rect(left+7,top-3,6,3,'#393733');
+ if(sailing){
+  const drift=reduced.matches?0:Math.floor(time/120)%5;
+  rect(left+7-drift,top-7-drift,4,3,'#cfdbcd');
+  rect(left+10-drift,top-12-drift,5,3,'#b9cec4');
+ }
+}
+function drawCourier(px,py,bob=0){
+ const activeSprite=sprites[expression()];
+ const sprite=activeSprite.naturalWidth?activeSprite:sprites[mode];
+ rect(px-8,py+4,17,4,'#688164');
+ if(sprite.naturalWidth)ctx.drawImage(sprite,px-12,py-19-bob,24,25);
+ else rect(px-5,py-9,10,14,'#e8d08c');
+}
+function drawHome(y){
+ rect(268,y+27,72,13,'#d9bd88');
+ rect(262,y+20,28,15,'#916f4f');
+ for(let i=0;i<6;i++)rect(262+i*5,y+20,1,15,'#c29d69');
+ rect(327,y+5,45,30,'#e7c588');
+ rect(322,y,55,9,'#a75041');
+ rect(327,y-6,45,8,'#a75041');
+ rect(334,y-11,31,6,'#b36047');
+ rect(346,y+19,10,16,'#734c36');
+ rect(333,y+13,7,7,'#ffe0a0');
+ rect(359,y+13,7,7,'#ffe0a0');
+}
+function drawVoyage(){
+ const home=ending==='home';
+ const progress=home?1:Math.min(1,Math.max(0,(time-departedAt)/RIDE_MS));
+ const distance=progress*740;
+ rect(0,0,480,304,'#97b67b');
+ for(let row=0;row<1050;row+=4){
+  const y=Math.round(row-distance);
+  if(y<-4||y>=304)continue;
+  const center=Math.round(241+Math.sin(row/100)*15);
+  rect(center-47,y,94,4,'#70966b');
+  rect(center-38,y,76,4,'#588f9a');
+  if(row%12===0)rect(center-29+(row*13)%54,y,8,1,'#95c1b2');
+ }
+ for(let i=0;i<49;i++){
+  const y=Math.round(i*22-distance);
+  if(y<-24||y>304)continue;
+  tree(25+(i*53)%132,y);
+  tree(306+(i*73)%151,y-10);
+ }
+ // The ferry passes a reed bed, then cultivated fields, before arriving home.
+ for(let i=0;i<16;i++){
+  const y=140+i*8-distance;
+  rect(187+(i*7)%20,y,2,9,'#557a49');
+  rect(184+(i*7)%20,y+2,7,2,'#bd9b50');
+ }
+ for(let i=0;i<5;i++){
+  const y=423+i*13-distance;
+  rect(56,y,100,7,'#c5a365');
+  for(let x=61;x<156;x+=9)rect(x,y,3,5,'#668644');
+ }
+ const homeY=885-distance;
+ const landingX=Math.round(241+Math.sin(912/100)*15)+36;
+ ctx.save();
+ ctx.translate(landingX-262,0);
+ drawHome(homeY);
+ ctx.restore();
+ const boatY=progress<.8?112:112+(progress-.8)*300;
+ const boatX=Math.round(241+Math.sin((boatY+distance)/100)*15)+Math.max(0,(progress-.85)/.15)*24;
+ drawSteamboat(boatX,boatY,!home);
+ drawCourier(home?landingX+53:boatX,home?homeY+34:boatY+13);
+}
+function draw(){
+ if(ending==='sailing'||ending==='home'){drawVoyage();return}
+ rect(0,0,480,304,'#97b67b');
+ for(let i=0;i<300;i++){let a=(i*79)%480,b=(i*53)%304;rect(a,b,2,2,'#80a16c')}
+ rect(30,119,419,37,'#d9bd88');rect(66,101,46,39,'#d9bd88');rect(135,140,34,90,'#d9bd88');rect(369,101,45,39,'#d9bd88');
+ rect(288,145,25,67,'#d9bd88');
+ rect(271,190,42,22,'#d9bd88');
+ rect(210,0,58,304,'#53795f');rect(214,0,50,304,'#588f9a');
+ for(let i=0;i<44;i++){let a=216+(i*17)%39,b=(i*23+Math.floor((reduced.matches?0:time)/200))%304;rect(a,b,6,1,'#95c1b2')}
+ // Close the map edge with undergrowth while leaving the river mouth open.
+ rect(0,0,13,304,'#466754');
+ rect(458,0,22,304,'#466754');
+ rect(0,0,210,18,'#466754');
+ rect(268,0,212,18,'#466754');
+ rect(0,286,210,18,'#466754');
+ rect(268,286,212,18,'#466754');
+ tree(448,136);
+ tree(9,261);
+ tree(450,261);
+ for(let i=0;i<25;i++){
+  const topX=i*19-3,bottomX=i*19-2;
+  if(topX+17<=210||topX>=268)tree(topX,(i%3)*4-4);
+  if(bottomX+17<=210||bottomX>=268)tree(bottomX,274+(i%3)*6);
+ }
+ for(let i=0;i<7;i++){tree(1,28+i*33);tree(457,25+i*33)}
+ tree(303,55);
+ const open=bridgeOpen();
+ for(let i=0;i<12;i++){if(!open&&i>2&&i<9)continue;rect(199+i*7,126,6,22,'#ab8155');rect(199+i*7,124,6,3,'#68523d')}
+ if(!open){rect(216,118,5,25,'#71573f');rect(260,118,5,25,'#71573f')}
+ const pierX=dock.x*T-13;
+ rect(pierX,194,25,15,'#916f4f');
+ for(let k=0;k<5;k++)rect(pierX+2+k*5,194,1,15,'#c29d69');
+ for(const sign of bridgeSigns){
+  rect(sign.x*T+4,115,3,12,'#624634');
+  rect(sign.x*T-1,110,13,8,'#edd59b');
+  rect(sign.x*T+1,113,9,1,'#725941');
+ }
+
+  rect(dock.x*T,178,16,10,'#664a36');
+  rect(dock.x*T+1,179,14,8,'#ffd991');
+  ctx.fillStyle='#423226';
+  ctx.font='bold 7px sans-serif';
+  ctx.fillText(String(HOME_FARE),dock.x*T+4,186);
+ drawSteamboat(248,200,false);
+ shops.forEach(stall);
+ const progress=step&&!reduced.matches?Math.min(1,Math.max(0,(time-step.start)/WALK_MS)):0;
+ const px=(x+(step?(step.x-x)*progress:0))*T+8;
+ const py=(y+(step?(step.y-y)*progress:0))*T+8;
+ const bob=step&&!reduced.matches?Math.sin(progress*Math.PI):0;
+ drawCourier(px,py,bob);
+ if(round<3){rect(px+face*7-3,py,7,7,'#aa713e');rect(px+face*7,py,2,7,'#f6d399')}
+}
+function walkable(a,b){
+ if(a<1||a>28||b<2||b>16)return false;
+ if(a>=13&&a<=16)return b===8&&bridgeOpen();
+ return !shops.some(s=>Math.abs(a-s.x)<=1&&(b===s.y||b===s.y-1));
+}
+function path(a,b){
+ const startX=step?.x??x,startY=step?.y??y;
+ const todo=[[startX,startY,[]]],seen=new Set([startX+','+startY]);
+ for(let i=0;i<todo.length;i++){
+  const [u,v,steps]=todo[i];if(u===a&&v===b)return steps;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const m=u+dx,n=v+dy,key=m+','+n;
+   if(walkable(m,n)&&!seen.has(key)){seen.add(key);todo.push([m,n,[...steps,[m,n]]])}
+  }
+ }return null;
+}
+function nearby(){return stops.find(s=>x===s.x&&y===s.y+(shops.includes(s)?1:0))}
+function go(a,b){
+ held.clear();
+ inspect=false;
+ const steps=path(a,b);
+ route=steps||[];
+ notice=steps?'':bridgeOpen()?'The way is blocked.':'The bridge is raised. The next delivery lowers it.';
+
+ refresh();
+}
+function refresh(){
+ $('cargo').textContent=round===3?'All parcels delivered':'Parcels × '+(3-round);
+ $('coins').textContent=score+' tokens · Fare '+HOME_FARE;
+ $('courier').textContent=courierName()+' · '+(round===3?'Shift over':'Bell '+(round+1));
+ const stop=step||route.length?null:nearby(), index=shops.indexOf(stop);
+ let message=notice,action='',orders=false;
+ if(ending==='sailing')message='Downriver to the home landing.';
+ else if(ending==='home'||ending==='short'){
+  if(ending==='home'){
+   message='Home. Fare paid. '+score+' tokens left.';
+   action=mode==='racer'?'Play as Pilot':'Compare shifts';
+  }else{
+   message='Receipts: '+sales.map(sale=>sale.tokens).join(' + ')+' = '+score+' tokens. The fare is '+HOME_FARE+'. You’re '+(HOME_FARE-score)+' short.';
+   action='Replay shift';
+   if(mode==='racer')$('next').hidden=false;
+  }
+ }else if(!message&&stop){
+  if(index>=0&&round<3){
+   const offer=fares[round][index];
+   message=stop.name+' offers '+offer+' tokens.';
+   if(inspect){
+    const future=fares.slice(round+1).map((bell,i)=>'Bell '+(round+i+2)+' pays '+bell[index]);
+    if(future.length)message+=' '+future.join('. ')+'.';
+   }
+   orders=round<2;
+   action='Deliver';
+  }else if(stop===dock){
+   message='Home ferry · '+HOME_FARE+' tokens. '+(round<3?'Leaves after the third delivery.':'Last boat home.');
+   if(round===3)action=score>=HOME_FARE?'Board ferry':'Talk to boatman';
+  }else if(bridgeSigns.includes(stop)){
+   message=mode==='racer'?'The bridge stays open all shift.':'The bridge is raised during the second delivery and open for the first and third.';
+  }
+ }
+ const image=$('reaction');
+ const source=sprites[expression()].src;
+ if(image.src!==source)image.src=source;
+ if($('line').textContent!==message)$('line').textContent=message;
+ if($('announcement').textContent!==message)$('announcement').textContent=message;
+ $('act').hidden=!action;
+ $('act').textContent=action;
+ $('inspect').hidden=!orders;
+ $('inspect').ariaExpanded=String(inspect);
+ $('bubble').hidden=!message;
+ if(!step&&!route.length){
+  const location=ending==='home'?'Home landing':ending==='sailing'?'On the ferry':(stop?.name??(x<14?'West bank':'East bank'));
+  if($('where').textContent!==location)$('where').textContent=location;
+ }
+ draw();
+}
+function showComparison(){
+ const tbody=$('receipts');
+ tbody.replaceChildren();
+ for(const key of ['racer','pilot']){
+  const result=results[key];
+  const row=tbody.insertRow();
+  const label=document.createElement('th');
+  label.scope='row';
+  label.textContent=key==='racer'?'Racer':'Pilot';
+  row.append(label);
+  row.insertCell().textContent=result.sales.map(sale=>sale.name+' ('+sale.tokens+')').join(' → ');
+  row.insertCell().textContent=result.earned+' tokens';
+ }
+ const pilot=results.pilot;
+ $('question').textContent=pilot.sales[0].name!==shops[2].name
+  ? 'When the bridge rose, which buyers could Pilot still reach?'
+  : pilot.earned<HOME_FARE
+   ? 'When the bridge lowered for the third delivery, which orders could Pilot reach?'
+   : 'What made Willow’s first 4 tokens worth considering?';
+ $('comparison').hidden=false;
+ $('compare-title').focus();
+}
+function startPilot(){
+ mode='pilot';
+ $('next').hidden=true;
+ reset();
+ canvas.focus();
+}
+function act(){
+ if(step||route.length||ending==='sailing')return;
+ if(ending==='home'){
+  if(mode==='racer')startPilot();else showComparison();
+  return;
+ }
+ if(ending==='short'){$('next').hidden=true;reset();canvas.focus();return}
+ const stop=nearby(),index=shops.indexOf(stop);
+ if(notice){notice='';refresh();return}
+ if(index>=0&&round<3){
+  const tokens=fares[round][index];
+  score+=tokens;
+  sales.push({name:stop.name,tokens});
+  round++;
+  inspect=false;
+  notice=stop.name+' paid '+tokens+' tokens.';
+  if(mode==='pilot'&&round<3)notice+=bridgeOpen()?' The bridge lowers.':' The bridge rises.';
+  if(round===3)notice+=' Head back to the ferry landing.';
+ }else if(stop===dock&&round===3){
+  results[mode]={sales:[...sales],earned:score};
+  if(score>=HOME_FARE){
+   score-=HOME_FARE;
+   ending=reduced.matches?'home':'sailing';
+   departedAt=performance.now();
+  }else{
+   ending='short';
+   $('compare-miss').hidden=mode!=='pilot';
+  }
+ }
+ refresh();
+ canvas.focus();
+}
+$('act').onclick=act;
+$('inspect').onclick=()=>{inspect=!inspect;refresh()};
+$('next').onclick=startPilot;
+$('retry-pilot').onclick=startPilot;
+$('compare-miss').onclick=showComparison;
+$('restart').onclick=()=>{
+ mode='racer';
+ results={};
+ $('next').hidden=true;
+ reset();
+ canvas.focus();
+};
+const dirs={ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0],ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1]};
+function beginStep(a,b,now){
+ if(a!==x)face=Math.sign(a-x);
+ step={x:a,y:b,start:now};
+ notice='';
+ inspect=false;
+ refresh();
+}
+function finishStep(){
+ x=step.x;y=step.y;
+ step=null;
+ refresh();
+}
+function moveHeld(now){
+ const key=[...held].at(-1);
+ if(!key)return;
+ const [dx,dy]=dirs[key];
+ if(walkable(x+dx,y+dy))beginStep(x+dx,y+dy,now);
+}
+canvas.onkeydown=e=>{
+ if(e.key==='Enter'||e.key===' '){
+  e.preventDefault();
+  if(e.repeat||step||route.length)return;
+  act();
+  return;
+ }
+ const key=e.key.toLowerCase().startsWith('arrow')?e.key:e.key.toLowerCase();
+ if(!dirs[key]||ending)return;
+ e.preventDefault();
+ if(e.repeat)return;
+ held.add(key);
+ route=[];
+ if(!step)moveHeld(performance.now());
+};
+canvas.onkeyup=e=>{held.delete(e.key);held.delete(e.key.toLowerCase());};
+canvas.onblur=()=>held.clear();
+function visit(s){go(s.x,s.y+(shops.includes(s)?1:0));canvas.focus()}
+for(const s of stops){const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>{if(!ending)visit(s)};$('places').append(b)}
+canvas.onpointerdown=e=>{
+ canvas.focus();if(ending)return;
+ const r=canvas.getBoundingClientRect(),xOnMap=(e.clientX-r.left)/r.width*W*T;
+ const a=Math.floor(xOnMap/T),b=Math.floor((e.clientY-r.top)/r.height*H);
+ const stop=stops.find(s=>shops.includes(s)
+  ? (Math.abs(a-s.x)<=1&&b>=s.y-2&&b<=s.y+1)||(xOnMap>=s.x*T+30&&xOnMap<s.x*T+46&&b>=s.y-1&&b<=s.y+1)
+  : Math.abs(b-s.y)<=1&&(a===s.x||(s===dock&&a<s.x&&a>=14)));
+ if(stop)visit(stop);else go(a,b);
+};
+function frame(now){
+ time=now;
+ if(step&&now-step.start>=WALK_MS)finishStep();
+ if(ending==='sailing'&&(reduced.matches||now-departedAt>=RIDE_MS)){
+  ending='home';
+  refresh();
+ }
+ if(!step&&!ending){
+  if(route.length)beginStep(...route.shift(),now);
+  else moveHeld(now);
+ }
+ if(!reduced.matches)draw();
+ requestAnimationFrame(frame);
+}
+reset();requestAnimationFrame(frame);
+</script></body></html>
