@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firefly Field Guide · AI Arcade</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='8' width='28' height='17' rx='8.5' fill='%23750014'/%3E%3Cpath d='M9 13v7M5.5 16.5h7' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='21' cy='14.5' r='1.8' fill='white'/%3E%3Ccircle cx='24.5' cy='18.5' r='1.8' fill='white'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --ink: #18352b;
+  --muted: #4a6258;
+  --line: #c8d4cd;
+  --night: #112f29;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: #fff; font: 1rem/1.5 "Instrument Sans", system-ui, sans-serif; }
+main { max-width: 1060px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { font-family: "DM Serif Text", Georgia, serif; font-weight: 600; line-height: 1.1; }
+h1 { font-size: clamp(2.5rem, 7vw, 4.4rem); letter-spacing: -.045em; }
+h2 { font-size: 1.8rem; }
+h3 { font-size: 1rem; }
+p { max-width: 65ch; }
+.brief { display: grid; gap: .45rem; margin: .9rem 0 1.4rem; }
+.target { color: var(--muted); }
+.workspace { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 28px); align-items: start; }
+.viewfinder { position: relative; aspect-ratio: 1.48; overflow: hidden; background: var(--night); border-radius: 14px; cursor: grab; touch-action: none; }
+.viewfinder:active { cursor: grabbing; }
+.viewfinder canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.aim { display: flex; flex-wrap: wrap; gap: .45rem .7rem; align-items: center; margin: .6rem 0 .4rem; }
+.aim label { display: inline-flex; align-items: center; gap: .35rem; font-size: .9rem; }
+select, button { font: inherit; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: .38rem .6rem; }
+button { cursor: pointer; font-weight: 650; }
+button:disabled { opacity: .57; cursor: default; }
+button.primary { background: #1d5141; color: #fff; border-color: #1d5141; }
+:focus-visible { outline: 3px solid #a85a10; outline-offset: 3px; }
+.view-text, .hint { font-size: .88rem; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; margin-top: .7rem; }
+.roll { font-size: .9rem; font-weight: 650; }
+.reference-shot { display: flex; gap: .6rem; align-items: center; margin-top: .65rem; }
+.reference-shot canvas { width: 84px; }
+.map { border-top: 1px solid var(--line); padding-top: .75rem; }
+.map canvas { width: min(100%, 245px); aspect-ratio: 1; display: block; margin: .1rem auto; }
+.map p { margin-top: .25rem; }
+.review, .guide { margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+figure { margin: 0; }
+figure canvas { width: 100%; display: block; aspect-ratio: 1.48; background: var(--night); border-radius: 8px; }
+.review figure { max-width: 440px; margin-top: .55rem; }
+.review p, .guide > p { margin-top: .4rem; }
+.spread { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; padding: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; margin-top: .7rem; overflow: hidden; }
+.page { background: #fff; padding: clamp(8px, 2vw, 17px); display: flex; flex-direction: column; gap: .45rem; align-items: start; }
+.page figure { width: 100%; }
+.blank { width: 100%; aspect-ratio: 1.48; border: 1px dashed var(--line); border-radius: 8px; display: grid; place-items: center; color: var(--muted); text-align: center; padding: .4rem; }
+figcaption { margin-top: .35rem; font-size: .92rem; font-weight: 650; }
+[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  .workspace { grid-template-columns: 1fr; }
+  .map canvas { width: min(70%, 205px); }
+}
+/* Arcade shell styles follow Pairing Bench. The swarm retains its night palette. */
+:root {
+  --ink: #202528;
+  --muted: #515e64;
+  --line: #d8dfe2;
+  --arcade-red: #750014;
+  --arcade-red-dark: #5a0010;
+}
+body {
+  background: #f3f4f8;
+  font: 16px/1.5 "neue-haas-grotesk-text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+h1, h2 { font-family: inherit; }
+.gamebar {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  padding: 12px 24px;
+  background: #fff;
+  border-bottom: 1px solid #e6e9ee;
+}
+.gamebar h1 { margin: 0; text-align: center; font-size: 30px; letter-spacing: -.025em; }
+.back { display: grid; place-items: center; min-height: 44px; color: var(--ink); text-decoration: none; font-size: 26px; }
+main { max-width: 1240px; padding: 26px 24px 48px; }
+.gamewrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+.playcard, .howto, .explainer { background: #fff; border-radius: 6px; box-shadow: 0 2px 10px #15232d0d; }
+.playcard { padding: clamp(14px, 2.7vw, 28px); min-width: 0; }
+.brief { margin-top: .55rem; }
+#task-title { font-size: clamp(1.3rem, 4vw, 1.7rem); letter-spacing: -.025em; }
+.howto { padding: 24px; }
+.howto h2 { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+.howto ol { padding-left: 20px; margin: 0; font-size: 15px; color: var(--muted); }
+.howto li + li { margin-top: 10px; }
+button, select { min-height: 44px; border-radius: 4px; }
+button.primary { background: var(--arcade-red); border-color: var(--arcade-red); color: #fff; }
+button.primary:hover:not(:disabled) { background: var(--arcade-red-dark); border-color: var(--arcade-red-dark); }
+:focus-visible { outline-color: #1472ae; }
+#workspace:has(#camera-panel[hidden]) { grid-template-columns: 1fr; }
+#workspace:has(#camera-panel[hidden]) .map { max-width: 340px; }
+#workspace:has(#map-panel[hidden]) { grid-template-columns: 1fr; }
+#workspace:has(#map-panel[hidden]) .viewfinder { max-height: 390px; }
+.explainer { margin-top: 28px; }
+.explainer > summary { padding: 16px 24px; font-weight: 650; cursor: pointer; }
+.explainer-body { padding: 0 24px 20px; }
+.explainer-body p + p { margin-top: .7rem; }
+body.embedded .gamebar, html[data-mode="course"] .howto, html[data-mode="course"] .explainer > summary { display: none; }
+html[data-mode="course"] body { background: #fff; }
+html[data-mode="course"] main { max-width: 1000px; padding: 0 0 8px; }
+html[data-mode="course"] .gamewrap { grid-template-columns: 1fr; }
+html[data-mode="course"] .playcard, html[data-mode="course"] .explainer { border: 1px solid var(--line); box-shadow: none; }
+html[data-mode="course"] .explainer { padding-top: 16px; }
+@media (max-width: 900px) {
+  .gamewrap { grid-template-columns: 1fr; gap: 16px; }
+}
+@media (max-width: 520px) {
+  .gamebar { padding: 8px 12px; }
+  .gamebar h1 { font-size: 23px; }
+  main { padding: 14px 12px 28px; }
+  .howto, .explainer-body { padding: 16px; }
+  .explainer > summary { padding: 14px 16px; }
+}
+</style>
+</head>
+<body>
+<header class="gamebar">
+  <a class="back" href="index.html" aria-label="Back to AI Arcade">←</a>
+  <h1>Firefly Field Guide</h1><span aria-hidden="true"></span>
+</header>
+<main>
+<div class="gamewrap">
+<section class="playcard" aria-labelledby="task-title">
+<h2 id="task-title">Hoot’s assignment</h2>
+  <div class="brief">
+    <p><strong>Hoot</strong> “I need two photos from different places. Can you show the swarm’s long shape in both?”</p>
+    <p class="target">Each photo must keep at least <strong>87.6% of the swarm’s spread</strong>. Take them at least <strong>60° apart</strong>. Opposite ends of the same line count as one angle.</p>
+  </div>
+
+  <div class="workspace" id="workspace">
+    <div id="camera-panel">
+      <div class="viewfinder" id="viewfinder" tabindex="0" aria-label="Firefly viewfinder" aria-describedby="aim-help view-text">
+        <canvas id="live" aria-hidden="true"></canvas>
+      </div>
+      <p class="hint" id="aim-help">Drag or use the arrow keys to aim. Home resets the view.</p>
+      <div class="aim">
+        <label>Turn <select id="turn"></select></label>
+        <label>Tilt <select id="tilt"></select></label>
+        <button id="reset-view" type="button">Reset view</button>
+      </div>
+      <p class="view-text" id="view-text"></p>
+      <div class="actions">
+        <button class="primary" id="shutter" type="button">Take photo 1</button>
+        <span class="roll" id="roll" role="status"></span>
+      </div>
+      <figure class="reference-shot" id="reference-shot" hidden>
+        <canvas id="reference-photo" aria-hidden="true"></canvas>
+        <figcaption id="reference-score"></figcaption>
+      </figure>
+    </div>
+    <section id="map-panel" class="map" hidden aria-labelledby="map-title">
+      <h3 id="map-title">Your viewing angles</h3>
+      <canvas id="globe" aria-hidden="true"></canvas>
+      <p class="hint" id="map-text"></p>
+      <p class="hint" id="separation" role="status"></p>
+    </section>
+  </div>
+
+  <section id="review" class="review" hidden aria-labelledby="review-title">
+    <h2 id="review-title" tabindex="-1">Review your photo</h2>
+    <figure><canvas id="review-photo" aria-hidden="true"></canvas><figcaption id="review-score"></figcaption></figure>
+    <p id="review-note"></p>
+    <div class="actions">
+      <button class="primary" id="keep" type="button">Keep photo</button>
+      <button id="retake" type="button">Retake</button>
+    </div>
+  </section>
+
+  <section class="guide" id="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title" tabindex="-1">Your field guide</h2>
+    <p id="guide-note" role="status"></p>
+    <div class="spread">
+      <div class="page">
+        <h3>Photo 1</h3>
+        <div class="blank" id="blank-0">First photo</div>
+        <figure id="saved-0" hidden><canvas id="photo-0" aria-hidden="true"></canvas><figcaption id="score-0"></figcaption></figure>
+        <button type="button" data-replace="0" hidden>Retake photo 1</button>
+      </div>
+      <div class="page">
+        <h3>Photo 2</h3>
+        <div class="blank" id="blank-1">Second angle</div>
+        <figure id="saved-1" hidden><canvas id="photo-1" aria-hidden="true"></canvas><figcaption id="score-1"></figcaption></figure>
+        <button type="button" data-replace="1" hidden>Retake photo 2</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="print" type="button" hidden>Print spread</button>
+      <button id="fresh" type="button" hidden>Start a fresh roll</button>
+    </div>
+  </section>
+</section>
+<aside class="howto" aria-labelledby="howto-title">
+  <h2 id="howto-title">How to play</h2>
+  <ol>
+    <li>Drag the viewfinder or use the arrow keys to look around the swarm.</li>
+    <li>Take a photo. Hoot needs both photos to keep at least 87.6% of the swarm’s spread. You get six exposures.</li>
+    <li>Keep a good shot and find a second angle at least 60° away. The globe marks your first shot.</li>
+    <li>Print the spread to see which other angles would have worked.</li>
+  </ol>
+</aside>
+</div>
+<details class="explainer">
+  <summary>The idea behind the game</summary>
+  <div class="explainer-body">
+    <p>A flat photo keeps the spread to the sides and up and down. Spread along the line of sight disappears into the picture. For a long swarm, there is a band of side views that show its length.</p>
+    <p class="arcade-only">Principal component analysis (PCA) finds the flat view that keeps the most variation in the fireflies’ positions.</p>
+  </div>
+</details>
+</main>
+<script>
+(function() {
+  'use strict';
+  const params=new URLSearchParams(location.search);
+  const course=document.documentElement.dataset.mode==='course'||params.get('mode')==='course';
+  if(course)document.documentElement.dataset.mode='course';
+  document.body.classList.toggle('embedded',course||params.get('embed')==='1');
+  const explanation=document.querySelector('.explainer');
+  if(course){explanation.hidden=true;explanation.open=true;}
+  window.ArcadeMode={course};
+  // Same-origin previews can resize their frame. The published course host is
+  // cross-origin, so its course page also supplies a measured fallback height.
+  function fit() {
+    try {
+      const frame=window.frameElement,main=document.querySelector('main');
+      if(frame&&main) {
+        const height=Math.ceil(main.getBoundingClientRect().bottom+window.scrollY+8);
+        if(Math.abs(frame.offsetHeight-height)>4)frame.style.height=height+'px';
+      }
+    }catch(e){}
+  }
+  if(course&&typeof ResizeObserver!=='undefined')new ResizeObserver(fit).observe(document.body);
+})();
+
+</script>
+<script>
+const COURSE=window.ArcadeMode.course;
+const $ = id => document.getElementById(id);
+const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+const scale = (v, s) => v.map(value => value * s);
+const add = (a, b) => a.map((value, i) => value + b[i]);
+const rad = degrees => degrees * Math.PI / 180;
+const start = [15, 15];
+function frame(turn, tilt) {
+  const az = rad(turn), el = rad(tilt);
+  return {
+    right: [Math.sin(az), 0, -Math.cos(az)],
+    up: [-Math.sin(el) * Math.cos(az), Math.cos(el), -Math.sin(el) * Math.sin(az)],
+    normal: [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)]
+  };
+}
+
+function makeCloud({variance, axis, seed}) {
+  const {right, up, normal} = frame(...axis);
+  const axes = [normal, right, up];
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed + 0.5) / 4294967296;
+  };
+  const weights = variance.map(Math.sqrt);
+  const sample = Array.from({length: 512}, () => {
+    return axes.reduce((position, direction, i) => {
+      const normalDraw = Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
+      return add(position, scale(direction, normalDraw * weights[i]));
+    }, [0, 0, 0]);
+  });
+  const columns = [0, 1, 2];
+  const mean = columns.map(i => sample.reduce((sum, point) => sum + point[i], 0) / sample.length);
+  const points = sample.map(point => point.map((value, i) => value - mean[i]));
+  const matrix = columns.map(i => columns.map(j => {
+    return points.reduce((sum, point) => sum + point[i] * point[j], 0) / (points.length - 1);
+  }));
+  return {
+    points,
+    covariance: matrix,
+    total: columns.reduce((sum, i) => sum + matrix[i][i], 0)
+  };
+}
+
+const cloud = makeCloud({variance: [5.8, 0.52, 0.47], axis: [120, -30], seed: 227});
+const target = 0.876;
+const minimumSeparation = 60;
+const rollSize = 6;
+const zoom = 9.5;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let lightTime = 0, animation = 0;
+function position(view, point, size) {
+  const [width, height] = size;
+  const unit = Math.min(width, height) / (2 * zoom);
+  return [width / 2 + unit * dot(point, view.right), height / 2 - unit * dot(point, view.up)];
+}
+
+function resizeCanvas(canvas) {
+  const size = [canvas.clientWidth, canvas.clientHeight];
+  const pixelRatio = Math.min(devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(size[0] * pixelRatio) || canvas.height !== Math.round(size[1] * pixelRatio)) {
+    canvas.width = Math.round(size[0] * pixelRatio);
+    canvas.height = Math.round(size[1] * pixelRatio);
+  }
+  const context = canvas.getContext("2d");
+  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  context.clearRect(0, 0, ...size);
+  return {context, size};
+}
+
+function drawPoints(context, size, view, time = 0) {
+  cloud.points.forEach((point, i) => {
+    const [x, y] = position(view, point, size);
+    const period = 4600 + (i * 97) % 2800;
+    const glow = (0.5 + 0.5 * Math.cos(2 * Math.PI * time / period + i * 2.39996)) ** 4;
+    context.fillStyle = `rgba(255, 209, 86, ${0.035 + 0.12 * glow})`;
+    context.beginPath();
+    context.arc(x, y, 2.8 + 1.2 * glow, 0, 2 * Math.PI);
+    context.fill();
+    context.fillStyle = `rgba(255, 224, 143, ${0.67 + 0.33 * glow})`;
+    context.beginPath();
+    context.arc(x, y, 1.15 + 0.25 * glow, 0, 2 * Math.PI);
+    context.fill();
+  });
+}
+
+
+let turn = start[0], tilt = start[1], drag = null;
+let camera = frame(turn, tilt);
+let remaining = rollSize, active = 0, pending = null, printed = false;
+const photos = [null, null];
+const viewfinder = $("viewfinder");
+const turnControl = $("turn"), tiltControl = $("tilt");
+const replaceButtons = [...document.querySelectorAll("[data-replace]")];
+
+function kept(direction) {
+  const hidden = direction.reduce((sum, value, i) => sum + value * dot(cloud.covariance[i], direction), 0);
+  return 1 - hidden / cloud.total;
+}
+
+function separation(a, b) {
+  return Math.acos(Math.min(1, Math.abs(dot(a, b)))) / rad(1);
+}
+
+const qualifies = share => share >= target;
+const farEnough = angle => angle >= minimumSeparation - 1e-9;
+const percent = share => `${(share * 100).toFixed(1)}%`;
+const scoreText = photo => `Keeps ${percent(photo.share)} of the spread${qualifies(photo.share) ? "" : " (below the target)"}`;
+
+function drawPhoto(canvas, photo) {
+  const {context, size} = resizeCanvas(canvas);
+  drawPoints(context, size, photo.camera, photo.time);
+}
+
+function drawLive() {
+  if ($("camera-panel").hidden) return;
+  drawPhoto($("live"), pending ?? {camera, time: lightTime});
+}
+
+const mapView = frame(45, 25);
+const band = document.createElement("canvas");
+band.width = band.height = 144;
+
+function makeBand() {
+  const context = band.getContext("2d"), pixels = context.createImageData(band.width, band.height);
+  for (let y = 0; y < band.height; y++) for (let x = 0; x < band.width; x++) {
+    const u = (2 * x + 1) / band.width - 1, v = 1 - (2 * y + 1) / band.height;
+    const depth = 1 - u * u - v * v;
+    if (depth < 0) continue;
+    const direction = add(add(scale(mapView.right, u), scale(mapView.up, v)), scale(mapView.normal, Math.sqrt(depth)));
+    if (qualifies(kept(direction))) pixels.data.set([156, 220, 185, 255], (y * band.width + x) * 4);
+  }
+  context.putImageData(pixels, 0, 0);
+}
+
+function pin(context, direction, name, x, y, radius, faint = false) {
+  const px = x + radius * dot(direction, mapView.right), py = y - radius * dot(direction, mapView.up);
+  context.fillStyle = faint ? "#56766b" : name === "Aim" ? "#ffdc82" : "#fff";
+  context.beginPath();
+  context.arc(px, py, 11, 0, 2 * Math.PI);
+  context.fill();
+  context.fillStyle = faint ? "#fff" : "#17352c";
+  context.font = "700 10px system-ui";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(name, px, py);
+}
+
+function drawGlobe() {
+  if ($("map-panel").hidden) return;
+  const {context, size} = resizeCanvas($("globe"));
+  const [x, y] = size.map(value => value / 2), radius = Math.min(x, y) - 13;
+  if (radius <= 0) return;
+  context.lineWidth = 1;
+  context.strokeStyle = "#416d5a";
+  context.fillStyle = "#173a31";
+  context.beginPath();
+  context.arc(x, y, radius, 0, 2 * Math.PI);
+  context.fill();
+  context.stroke();
+  if (printed) context.drawImage(band, x - radius, y - radius, 2 * radius, 2 * radius);
+  else {
+    context.beginPath();
+    context.ellipse(x, y, radius, radius * .41, 0, 0, 2 * Math.PI);
+    context.ellipse(x, y, radius * .45, radius, 0, 0, 2 * Math.PI);
+    context.stroke();
+  }
+  photos.forEach((photo, i) => {
+    if (!photo) return;
+    const d = photo.camera.normal;
+    const front = dot(d, mapView.normal) >= 0 ? d : scale(d, -1);
+    if (!printed) pin(context, scale(front, -1), String(i + 1), x, y, radius, true);
+    pin(context, front, String(i + 1), x, y, radius);
+  });
+  if (active !== null && !printed && !pending) {
+    const d = camera.normal;
+    pin(context, dot(d, mapView.normal) < 0 ? scale(d, -1) : d, "Aim", x, y, radius);
+  }
+}
+
+function draw() {
+  drawLive();
+  drawGlobe();
+  if (pending) drawPhoto($("review-photo"), pending);
+  if (!$("reference-shot").hidden) drawPhoto($("reference-photo"), photos[1 - active]);
+  photos.forEach((photo, i) => { if (photo) drawPhoto($("photo-" + i), photo); });
+}
+
+function twinkle(time) {
+  animation = 0;
+  if (reducedMotion.matches || !canAim()) return;
+  if (time - lightTime >= 40) {
+    lightTime = time;
+    drawLive();
+  }
+  animation = requestAnimationFrame(twinkle);
+}
+
+function canAim() {
+  return active !== null && !pending && remaining > 0 && !printed;
+}
+
+function describeAim(announce) {
+  if (!canAim()) return;
+  const other = photos[1 - active];
+  const angle = other ? separation(other.camera.normal, camera.normal) : null;
+  $("shutter").disabled = angle !== null && !farEnough(angle);
+  if (!announce) return;
+  const span = axis => {
+    const coordinates = cloud.points.map(point => dot(point, axis));
+    return (Math.max(...coordinates) - Math.min(...coordinates)).toFixed(1);
+  };
+  $("view-text").textContent = `Turn ${turn.toFixed(1)}°, tilt ${tilt.toFixed(1)}°. The swarm spans ${span(camera.right)} units across and ${span(camera.up)} units up.`;
+  $("separation").textContent = angle === null ? "" : `${angle.toFixed(1)}° from photo ${2 - active}. ${farEnough(angle) ? "Far enough to take a photo." : "The two photos need to be at least 60° apart."}`;
+}
+
+function update() {
+  const aiming = canAim(), pair = photos.every(Boolean);
+  if (COURSE) {
+    document.querySelector('.explainer').hidden = !printed;
+    document.querySelector('.arcade-only').hidden = true;
+  }
+  const exhausted = remaining === 0 && !pending && !pair;
+  $("camera-panel").hidden = !aiming && !pending;
+  $("review").hidden = !pending;
+  $("map-panel").hidden = !photos.some(Boolean);
+  $("workspace").hidden = $("camera-panel").hidden && ($("map-panel").hidden || printed);
+  $("roll").textContent = `${remaining} of ${rollSize} exposures left`;
+  $("shutter").textContent = `Take photo ${active === null ? "" : active + 1}`;
+  $("shutter").disabled = !aiming;
+  $("print").hidden = !pair || printed;
+  $("fresh").hidden = !printed && !exhausted;
+  $("guide-note").textContent = printed ? "Hoot printed your two photos. You found two places along the same band."
+    : exhausted ? "This roll is used up. A fresh roll gives you six exposures with this swarm."
+    : pair ? "Both photos meet the target and are at least 60° apart." : "";
+  $("map-text").textContent = printed
+    ? "The green band marks every direction that keeps at least 87.6% of the spread. The numbered pins mark your photos. Opposite spots give equivalent views."
+    : "Numbered pins mark kept photos and their opposite spots. Aim shows your current viewing line.";
+  $("map-title").textContent = printed ? "Views that meet Hoot’s brief" : "Your viewing angles";
+  if (!aiming) $("separation").textContent = "";
+  const reference = aiming ? photos[1 - active] : null;
+  $("reference-shot").hidden = !reference;
+  if (reference) $("reference-score").textContent = `Photo ${2 - active} · ${scoreText(reference)}`;
+  for (const control of [turnControl, tiltControl, $("reset-view")]) control.disabled = !aiming;
+  photos.forEach((photo, i) => {
+    $("blank-" + i).hidden = Boolean(photo);
+    $("saved-" + i).hidden = !photo;
+    if (photo) $("score-" + i).textContent = scoreText(photo);
+    replaceButtons[i].hidden = !pair || printed || remaining === 0;
+  });
+  describeAim(true);
+  draw();
+  if (!animation && aiming && !reducedMotion.matches) animation = requestAnimationFrame(twinkle);
+}
+
+function setCamera(nextCamera, announce = true) {
+  if (!canAim()) return;
+  camera = nextCamera;
+  const [x, y, z] = camera.normal;
+  const horizontal = Math.hypot(x, z);
+  tilt = Math.atan2(y, horizontal) / rad(1);
+  turn = horizontal < 1e-12 ? 0 : Math.atan2(z, x) / rad(1);
+  if (turn < 0) turn += 360;
+  turnControl.value = Math.round(turn / 5) * 5 % 360;
+  tiltControl.value = Math.round(tilt / 5) * 5;
+  describeAim(announce);
+  drawLive();
+  drawGlobe();
+}
+
+function setView(nextTurn, nextTilt) {
+  setCamera(frame(nextTurn, nextTilt));
+}
+
+function rotateCamera(horizontal, vertical, announce = true) {
+  const h = rad(horizontal), v = rad(vertical);
+  // Rotate about the current screen axes so aiming stays continuous through the poles.
+  const right = add(scale(camera.right, Math.cos(h)), scale(camera.normal, Math.sin(h)));
+  const across = add(scale(camera.normal, Math.cos(h)), scale(camera.right, -Math.sin(h)));
+  const up = add(scale(camera.up, Math.cos(v)), scale(across, -Math.sin(v)));
+  const normal = add(scale(across, Math.cos(v)), scale(camera.up, Math.sin(v)));
+  setCamera({right, up, normal}, announce);
+}
+
+function aimAt(photo) {
+  if (photo) setCamera(photo.camera);
+  else setView(...start);
+  viewfinder.focus();
+}
+
+for (let angle = 0; angle < 360; angle += 5) turnControl.add(new Option(`${angle}°`, angle));
+for (let angle = -90; angle <= 90; angle += 5) tiltControl.add(new Option(`${angle}°`, angle));
+turnControl.addEventListener("change", () => setView(+turnControl.value, tilt));
+tiltControl.addEventListener("change", () => setView(turn, +tiltControl.value));
+$("reset-view").addEventListener("click", () => setView(...start));
+viewfinder.addEventListener("keydown", event => {
+  if (!canAim()) return;
+  const changes = {ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5]};
+  if (event.key === "Home") {
+    event.preventDefault();
+    setView(...start);
+  } else if (Object.hasOwn(changes, event.key)) {
+    event.preventDefault();
+    const [dt, de] = changes[event.key];
+    rotateCamera(dt, de);
+  }
+});
+viewfinder.addEventListener("pointerdown", event => {
+  if (!canAim() || event.button !== 0) return;
+  drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
+  viewfinder.setPointerCapture(event.pointerId);
+});
+viewfinder.addEventListener("pointermove", event => {
+  if (drag?.id !== event.pointerId) return;
+  rotateCamera((event.clientX - drag.x) * .8, (drag.y - event.clientY) * .8, false);
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+});
+viewfinder.addEventListener("lostpointercapture", () => {
+  drag = null;
+  describeAim(true);
+});
+
+$("shutter").addEventListener("click", () => {
+  if (!canAim() || $("shutter").disabled) return;
+  pending = {camera, time: lightTime, share: kept(camera.normal)};
+  remaining--;
+  const good = qualifies(pending.share);
+  $("review-title").textContent = `Review photo ${active + 1}`;
+  $("review-score").textContent = scoreText(pending);
+  $("review-note").textContent = good ? "This photo meets Hoot’s brief."
+    : remaining ? "This photo keeps less than the 87.6% Hoot needs." : "This photo fell short and the roll is used up.";
+  $("keep").hidden = !good;
+  $("retake").hidden = good && remaining === 0;
+  $("retake").textContent = remaining ? "Discard and aim again" : "Return to field guide";
+  update();
+  $("review-title").focus();
+});
+
+$("keep").addEventListener("click", () => {
+  if (!pending || !qualifies(pending.share)) return;
+  photos[active] = pending;
+  const other = 1 - active;
+  active = photos[other] ? null : other;
+  pending = null;
+  update();
+  if (canAim()) viewfinder.focus();
+  else (photos.every(Boolean) ? $("print") : $("fresh")).focus();
+});
+
+$("retake").addEventListener("click", () => {
+  pending = null;
+  update();
+  (canAim() ? viewfinder : $("fresh")).focus();
+});
+
+for (const button of replaceButtons) {
+  button.addEventListener("click", () => {
+    if (!remaining || printed) return;
+    active = Number(button.dataset.replace);
+    const photo = photos[active];
+    photos[active] = null;
+    update();
+    aimAt(photo);
+  });
+}
+
+$("print").addEventListener("click", () => {
+  if (printed || !photos.every(Boolean)) return;
+  printed = true;
+  makeBand();
+  $("guide").appendChild($("map-panel"));
+  update();
+  $("guide-title").focus();
+});
+
+$("fresh").addEventListener("click", () => {
+  remaining = rollSize;
+  active = 0;
+  pending = null;
+  printed = false;
+  photos.fill(null);
+  $("workspace").appendChild($("map-panel"));
+  update();
+  aimAt();
+});
+
+new ResizeObserver(draw).observe(document.querySelector("main"));
+reducedMotion.addEventListener("change", update);
+update();
+setView(...start);
+</script>
+</body>
+</html>

@@ -173,6 +173,18 @@
       "alt": "A pixel marsh with three birds, each outlined, beside a tapering stack of floors over the photo with a pyramid of squares running from one top-floor lookout down to a bird."
     },
     {
+      "slug": "firefly-field-guide",
+      "title": "Firefly Field Guide",
+      "source": "firefly-field-guide.html",
+      "hook": "Hoot has six exposures left. Find two different places to photograph a firefly swarm, and show its long shape in both pictures.",
+      "course": "Probability+SDA",
+      "topic": "Principal component analysis",
+      "number": "6.3710.3x",
+      "colour": "#4B7293",
+      "play": "#viewfinder",
+      "alt": "Gold fireflies clustered in a long swarm against a dark green viewfinder."
+    },
+    {
       "slug": "mean-flights",
       "title": "Tipping Point",
       "source": "mean-flights.html",
