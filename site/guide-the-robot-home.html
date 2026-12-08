@@ -156,6 +156,18 @@ body:not(.course) .explainer-body{padding:4px 24px 24px}
 .playcard.has-map{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);column-gap:0}.playcard.has-map>*{grid-column:1/-1}.playcard.has-map>.gameplay{grid-column:1;padding-right:12px}.playcard.has-map>.inset{grid-column:2;grid-row:3;align-self:center;margin:0;padding:0 24px 0 4px}.playcard.has-map .inset svg{max-width:none}
 body.map-layout .gamewrap{grid-template-columns:1fr}body.map-layout .howto{padding:6px 24px}body.map-layout .howto-fold summary{font-size:16px;font-weight:550;display:flex;align-items:center;gap:10px}body.map-layout .howto-fold summary svg{width:24px;height:18px}body.map-layout .howto-fold[open] summary{margin-bottom:8px}body.map-layout .howto details{border-top:0;margin-top:0;padding-top:0}
 @media(max-width:760px){.playcard.has-map{display:flex;flex-direction:column}.playcard.has-map>.gamestatus{order:1}.playcard.has-map>.gameprompt{order:2}.playcard.has-map>.gameplay{order:3;padding-right:14px}.playcard.has-map>.gamecontrols{order:4}.playcard.has-map>.inset{order:5;padding:12px 14px 0}.playcard.has-map>.gamefoot{order:6}}
+
+/* Desktop fit (2026-12-08): a shorter title bar and tighter spacing around the play area, so the scene and its main button fit a laptop screen. */
+@media (min-width:761px){
+main:has(.playcard){padding-top:16px}
+.gamebar{padding:8px 24px}
+.gamebar h1{font-size:clamp(24px,2.2vw,30px)}
+.gamestatus{padding-top:14px}
+.gameprompt{margin:4px 24px 12px}
+.reason{min-height:1.6em}
+.gamefoot{padding-top:12px;padding-bottom:14px}
+.gamefoot p{margin-bottom:8px}
+}
 </style>
 </head>
 <body data-game="optimizer">

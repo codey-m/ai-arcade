@@ -145,6 +145,18 @@ body:not(.course) details.explainer{padding:0}
 body:not(.course) details.explainer[hidden]{display:block!important}
 body:not(.course) .explainer-body{padding:4px 24px 24px}
 body.course details.explainer>summary{display:none}
+
+/* Desktop fit (2026-12-08): a shorter title bar and tighter spacing around the play area, so the scene and its main button fit a laptop screen. */
+@media (min-width:761px){
+main:has(.playcard){padding-top:16px}
+.gamebar{padding:8px 24px}
+.gamebar h1{font-size:clamp(24px,2.2vw,30px)}
+.gamestatus{padding-top:14px}
+.gameprompt{margin:4px 24px 12px}
+.reason{min-height:1.6em}
+.gamefoot{padding-top:12px;padding-bottom:14px}
+.gamefoot p{margin-bottom:8px}
+}
 </style></head>
 <body class="gameformat">
 <header class="gamebar"><a class="back" href="index.html" aria-label="Back to the arcade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h1 id="title">Tipping Point</h1></header>
@@ -816,8 +828,7 @@ body.course details.explainer>summary{display:none}
     const frame=()=>{
       if(yardSim!==sim)return;
       const t=now();if(start===null)start=t;
-      const u=(t-start)*d.speed;
-      if(u<d.end){deliver(u);raf(frame);return;}
+      const u=(t-start)*d.speed;if(u<d.end){deliver(u);raf(frame);return;}
       if(last===null){settle();last=t;}
       {
         const dt=Math.min(100,t-last);acc+=dt;last=t;
@@ -854,8 +865,7 @@ body.course details.explainer>summary{display:none}
   // The verdict has two halves, as in Beach Beeps. The call: does the support hold 9 drops in 10 of this loading,
   // without being much wider than it needs to be? The batch: did at least 900 of the 1,000 on screen balance? Green: a
   // right call that this batch bore out. Amber: the call and the batch disagree, or the support is too wide. Red: a short
-  // call, and the batch fell short too. The words describe what happened and never name a move. After a miss the yard
-  // replays a drop that tipped; any drop can be picked from the chart.
+  // call, and the batch fell short too. The words describe what happened and never name a move.
   function verdict(token){
     phase='done';
     const r=rd(),p=P(),s=se(),j=M.judge(r,zone.lo,zone.hi),{b,Y}=bars(M.SCORES,true);overlay(Y,b);result=j;
@@ -884,9 +894,7 @@ body.course details.explainer>summary{display:none}
       // The explainer states the rule that wins rounds, so it opens only once the shift is over.
       status();if(last)$('takeaway').hidden=false;
       $('scores').classList.add('picking');$('scores').setAttribute('tabindex','0');$('pick-hint').hidden=false;
-      const missed=j.kind==='lose'||j.kind==='unlucky'||j.kind==='lucky',d=missed&&(left||right)?tippedDrop(left>=right?'left':'right'):null;
-      if(d){replay(d);$('feedback-text').textContent+=` The yard replays drop ${fmt(d.i+1)}, which tipped off the ${left>=right?'left':'right'} end.`;}
-      else{pick=0;markPick(r.scores[0]);}
+      pick=0;markPick(r.scores[0]);
       $('next').focus({preventScroll:true});
     });
   }
@@ -894,14 +902,6 @@ body.course details.explainer>summary{display:none}
   // Picking drops to watch. A drop is shown only if the yard and the chart agree on it: its balance point in the yard
   // (crates in columns, TippingYard.predict) and on the chart fall on the same side of each end of the support, clear of
   // the edge, and as close to each other as the batch allows.
-  function tippedDrop(side){
-    const r=rd(),lo=zone.lo,hi=zone.hi,E=.08;let best=null;
-    M.eachDrop(r,(i,c)=>{
-      if(i===0)return false;const s=r.scores[i],out=side==='left'?lo-s:s-hi;if(out<=E)return false;
-      const y=TY.predict(c),yo=side==='left'?lo-y:y-hi;if(yo<=E)return false;
-      const score=out+2*Math.abs(y-s);if(!best||score<best.score)best={i,crates:c,score};return false;});
-    return best;
-  }
   // The drop to show for a spot d on the chart: within the bar there, the one whose two balance points are closest;
   // else the nearest drop the yard and chart agree on. With dir, only drops at least half a bar past `from` that way.
   function dropNear(d,dir=0,from=0){

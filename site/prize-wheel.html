@@ -109,6 +109,18 @@ body:not(.course) details.explainer{padding:0}
 body:not(.course) details.explainer[hidden]{display:block!important}
 body:not(.course) .explainer-body{padding:4px 24px 24px}
 body.course details.explainer>summary{display:none}
+
+/* Desktop fit (2026-12-08): a shorter title bar and tighter spacing around the play area, so the scene and its main button fit a laptop screen. */
+@media (min-width:761px){
+main:has(.playcard){padding-top:16px}
+.gamebar{padding:8px 24px}
+.gamebar h1{font-size:clamp(24px,2.2vw,30px)}
+.gamestatus{padding-top:14px}
+.gameprompt{margin:4px 24px 12px}
+.reason{min-height:1.6em}
+.gamefoot{padding-top:12px;padding-bottom:14px}
+.gamefoot p{margin-bottom:8px}
+}
 </style></head>
 <body class="gameformat">
 <header class="gamebar"><a class="back" href="index.html" aria-label="Back to the arcade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h1 id="title">Prize Wheel</h1></header>
